@@ -1,5 +1,7 @@
 # Architecture and capacity
 
+See the [Mumbai deployment report](DEPLOYMENT.md) for the public URL, runtime configuration, AI limitations and 50-client WSS results. The capacity measurements below describe the local environment.
+
 ## One origin, one application instance
 
 The image builds React and TypeScript with Vite. Maven puts the compiled assets under `BOOT-INF/classes/static/` in the Spring Boot JAR. Browser requests use the same host for the application, `/api` and `/ws`. No Vite server, Node runtime or database is needed inside the final application image. PostgreSQL runs separately.

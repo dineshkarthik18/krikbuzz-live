@@ -1,6 +1,12 @@
 # Krikbuzz Live
 
-Krikbuzz runs a simulated T20 match, a live ball feed, predictions, a leaderboard, moderated chat, Ask the match and optional per-ball commentary. One Spring Boot process serves the React application, REST API and WebSocket. PostgreSQL holds persistent state. No external deployment has been made.
+[Open the live match](https://krikbuzz.13-203-144-85.sslip.io/) · [Check service health](https://krikbuzz.13-203-144-85.sslip.io/api/health) · [Deployment and benchmark](DEPLOYMENT.md)
+
+Krikbuzz runs a simulated T20 match with a live ball feed, fan predictions and a leaderboard. One Spring Boot process serves React, the REST API and WebSocket. PostgreSQL stores the match and fan data.
+
+The Mumbai demo runs through January 31, 2027 IST. On December 24, 2026, 50 public WebSocket clients received all 400 sampled deliveries in order, with zero duplicates. Clock-adjusted latency was 305 ms at p95 and 612 ms maximum. In a separate reconnect test, all 50 clients recovered three missed deliveries each before receiving two more live.
+
+AI commentary is disabled. Fan chat submissions and supported Ask requests require moderation, which is unconfigured on the public demo. Those requests return HTTP 503 for signed-in fans. See [AI availability](DEPLOYMENT.md#ai-availability).
 
 ## Run locally from source
 
@@ -54,7 +60,7 @@ Supply settings to the running service only. The example environment file is a t
 
 Flyway validates checksums and applies pending migrations at startup. Production disables clean and baseline-on-migrate. Back up the database before a release. A validation failure requires investigation. Do not edit applied migrations or automatically repair or reset the database.
 
-Use HTTPS and WSS on one origin. Preserve the host and WebSocket upgrade headers. The app ignores forwarded headers. A reverse proxy shares one [signup, login and Ask allowance](backend/AUTH.md) across its users. Before public release, configure client limits at the edge, strip untrusted forwarding headers and verify proxy capacity, TLS, WebSocket origin checks and idle timeouts. Keep database access private. Health checks the process. Verify match reads separately for database readiness.
+Use HTTPS and WSS on one origin. Preserve the host and WebSocket upgrade headers. The default configuration ignores forwarded headers, so clients behind one proxy may share [request limits](backend/AUTH.md). The public deployment enables native forwarding behind Caddy, which overwrites client address and protocol headers. Keep the app listener private when trusting the proxy. Health checks the process. Verify match reads separately for database readiness.
 
 ## Verification
 
