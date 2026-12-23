@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,11 +20,17 @@ class MatchService {
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
     private final Predictions predictions;
+    private boolean queueCommentary;
 
     MatchService(JdbcTemplate jdbc, ApplicationEventPublisher events, Predictions predictions) {
         this.jdbc = jdbc;
         this.events = events;
         this.predictions = predictions;
+    }
+
+    @Autowired
+    void configureCommentary(AiSettings settings) {
+        queueCommentary = settings.enabled();
     }
 
     Scoreboard scoreboard(String matchId) {
@@ -63,12 +70,13 @@ class MatchService {
 
         var row = jdbc.queryForMap("""
                 INSERT INTO balls (match_id, seq, demo_cycle, innings, over_no, ball_no,
-                                   batter_id, non_striker_id, bat_runs, wide_runs, no_ball_runs, is_wicket)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   batter_id, non_striker_id, bat_runs, wide_runs, no_ball_runs, is_wicket,
+                                   commentary_queued_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN clock_timestamp() END)
                 RETURNING %s
                 """.formatted(BallEvent.COLUMNS), matchId, next.seq(), next.cycle(), next.innings(),
                 next.legalBalls() / 6, next.legalBalls() % 6 + 1, next.batter(), next.partner(),
-                delivery.batRuns(), delivery.wideRuns(), delivery.noBallRuns(), delivery.wicket());
+                delivery.batRuns(), delivery.wideRuns(), delivery.noBallRuns(), delivery.wicket(), queueCommentary);
         // Include this delivery in the persisted totals, including a chase won on an extra.
         State after = current(matchId).orElseThrow();
         boolean ended = after.inningsEnded();

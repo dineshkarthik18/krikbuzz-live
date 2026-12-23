@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { setTimeout as pause } from 'node:timers/promises';
 
-const host = '127.0.0.1:8080';
+const port = Number(process.env.KRICKBUZZ_BENCH_PORT || 8080);
+assert(Number.isInteger(port) && port > 0 && port <= 65535);
+const host = '127.0.0.1:' + port;
 const fans = [];
 const errors = [];
 const count = 50;
@@ -21,6 +23,17 @@ function connect(since) {
   socket.onmessage = ({ data }) => {
     const received = Date.now();
     const { type, commitObservedAtMs, ...ball } = JSON.parse(data);
+    if (type === 'commentary') {
+      assert.equal(ball.match_id, 'demo');
+      assert(Number.isSafeInteger(ball.seq) && typeof ball.line === 'string');
+      return;
+    }
+    if (type === 'chat') {
+      assert.equal(ball.match_id, 'demo');
+      assert(Number.isSafeInteger(ball.id) && typeof ball.text === 'string');
+      assert(!('seq' in ball));
+      return;
+    }
     if (type === 'leaderboard') {
       assert.equal(ball.match_id, 'demo');
       assert(Number.isSafeInteger(ball.after_seq) && ball.after_seq <= last(fan));

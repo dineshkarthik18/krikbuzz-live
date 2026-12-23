@@ -67,9 +67,22 @@ class BallHub extends TextWebSocketHandler implements WebSocketConfigurer {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void committed(BallEvent event) {
         long observedAt = System.currentTimeMillis();
-        var frame = encode(event, observedAt);
+        broadcast(event.matchId(), encode(event, observedAt));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void chatCommitted(ChatMessage message) {
+        broadcast(message.matchId(), new Notice(new TextMessage(json.writeValueAsString(message))));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void commentaryCommitted(CommentaryJobs.Published message) {
+        broadcast(message.matchId(), new Notice(new TextMessage(json.writeValueAsString(message))));
+    }
+
+    private void broadcast(String matchId, Outbound frame) {
         for (var client : sessions.values()) {
-            if (client.matchId.equals(event.matchId()) && !client.live.offer(frame)) {
+            if (client.matchId.equals(matchId) && !client.live.offer(frame)) {
                 client.stop(SLOW);
             }
         }
@@ -104,12 +117,14 @@ class BallHub extends TextWebSocketHandler implements WebSocketConfigurer {
         sessions.values().forEach(client -> client.stop(CloseStatus.GOING_AWAY));
     }
 
-    private record Frame(long seq, TextMessage message, TextMessage notice) {}
+    private sealed interface Outbound permits Frame, Notice {}
+    private record Frame(long seq, TextMessage message, TextMessage notice) implements Outbound {}
+    private record Notice(TextMessage message) implements Outbound {}
 
     private final class Subscriber {
         private final WebSocketSession socket;
         private final String matchId;
-        private final ArrayBlockingQueue<Frame> live = new ArrayBlockingQueue<>(QUEUE_LIMIT);
+        private final ArrayBlockingQueue<Outbound> live = new ArrayBlockingQueue<>(QUEUE_LIMIT);
         private final Thread worker = Thread.ofVirtual().name("ball-ws").unstarted(this::stream);
         private long cursor;
 
@@ -126,7 +141,13 @@ class BallHub extends TextWebSocketHandler implements WebSocketConfigurer {
                 // The same consumer drains buffered frames, then waits for live ones.
                 // There is no separate "queue empty -> subscribe" window.
                 while (!worker.isInterrupted()) {
-                    Frame next = live.take();
+                    Outbound item = live.take();
+                    if (item instanceof Notice notice) {
+                        // Chat and commentary never change the delivery replay cursor.
+                        socket.sendMessage(notice.message());
+                        continue;
+                    }
+                    Frame next = (Frame) item;
                     if (next.seq() > cursor) {
                         // Two after-commit callbacks can arrive out of order after releasing the lock.
                         if (next.seq() > cursor + 1) replayThrough(next.seq() - 1);

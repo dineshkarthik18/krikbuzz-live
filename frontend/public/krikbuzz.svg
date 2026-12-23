@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 42" fill="none">
+  <title>Krikbuzz</title>
+  <g fill="#008657">
+    <path d="M2 12h15l-2 4H0zm2 8h11v4H2zm3 8h9l2 4H5z"/>
+    <circle cx="31" cy="21" r="19"/>
+  </g>
+  <g stroke="#fff" stroke-linecap="round">
+    <path d="M18 7.2c5 9.5 13.3 18.8 27.4 25.9" stroke-width="2.7"/>
+    <path d="M21 5.3c5 9.6 11.9 17.5 26.3 24.8M15.7 10.1c4.7 9.1 13.4 19 27.1 25.5" stroke-dasharray="1.25 2.6" stroke-width="1.2"/>
+  </g>
+</svg>

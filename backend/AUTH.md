@@ -10,6 +10,23 @@ addresses and treats them as case-insensitive. Login takes `email` and `password
 | `POST /api/auth/login` | 200, or 401 for invalid credentials |
 | `POST /api/matches/demo/simulate` | 200 with the committed delivery, 401 for missing, invalid or expired credentials, 403 for a fan |
 
+Each POST below has a separate rolling 60-second window. HTTP 429 includes
+`Retry-After` in seconds. Successful and failed attempts both count.
+
+| Route | Direct peer address | Additional limit across addresses |
+| --- | ---: | --- |
+| Signup | 5 | None |
+| Login | 15 | 8 per trimmed, lowercased email after input validation |
+| Ask | 30 | 12 per authenticated fan across all matches |
+
+The peer check runs before bearer authentication and body parsing. Ask still
+requires a fan token. Requests rejected by a second limit consume a peer slot.
+Each window admits up to 4,096 distinct active keys. At capacity, new keys
+receive 429 until a slot expires. Rejections never extend the saturated window.
+Counts are local to one JVM and restart with it. A shared proxy or NAT can
+exhaust the peer allowance for all its users. Keep forwarded headers disabled
+and enforce additional client quotas at a trusted ingress before public use.
+
 Both successful auth responses contain `token` and `user`. The only user
 fields are `id`, `email`, `name` and `role`. Send the token in the
 `Authorization: Bearer <token>` header. It expires after one hour. Keep it

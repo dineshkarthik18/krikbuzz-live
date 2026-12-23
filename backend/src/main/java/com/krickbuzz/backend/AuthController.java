@@ -1,6 +1,7 @@
 package com.krickbuzz.backend;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -19,7 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
     private final AuthService auth;
 
-    AuthController(AuthService auth) {
+    private final RequestLimits limits;
+
+    AuthController(AuthService auth, RequestLimits limits) {
+        this.limits = limits;
         this.auth = auth;
     }
 
@@ -52,7 +56,8 @@ class AuthController {
     }
 
     @PostMapping("/login")
-    AuthService.Result login(@Valid @RequestBody Login request) {
+    AuthService.Result login(@Valid @RequestBody Login request, HttpServletResponse response) {
+        limits.checkLogin(request.email(), response);
         return auth.login(request.email(), request.password());
     }
 
