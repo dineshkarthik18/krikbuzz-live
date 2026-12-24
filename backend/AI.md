@@ -1,5 +1,26 @@
 # M6 · Commentary and Ask the match
 
+## Automated commentary
+
+The backend returns `automated_commentary` alongside delivery facts in REST
+history and in live and replayed `ball` frames. The frontend labels it
+**Automated commentary**. It renders stored bat runs, each type of extra and
+wicket events. It cannot infer a dismissal type, shot or player name from data
+the simulator does not record. The server computes it on demand without a model
+call, additional database query, job, migration or historical write.
+
+This fallback is separate from optional model commentary. It works with
+generation disabled. Ask continues to use the existing question allowlist,
+moderation and database facts. No Cloudflare provider or model-based Ask routing
+is integrated.
+
+In the final Workers Free Granite check, the model returned usable phrase IDs
+for three of twelve four-delivery batches and mapped ten of eleven supported
+questions to the right intent. Six of 48 full-batch choices matched the tone
+rules. The estimated 3,693 neurons per day with retries, partial batches and
+500 Ask requests fit the quota, but the selection quality did not justify an
+adapter. The automated feed does not provide generated analysis or predictions.
+
 ## Defaults and approval
 
 Paid generation is off by default. The backend reads process environment

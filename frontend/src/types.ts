@@ -17,6 +17,8 @@ export interface Score {
 }
 
 export interface Ball {
+  /** Server-rendered from the stored delivery fields. */
+  automated_commentary?: string
   match_id: string
   seq: number
   demo_cycle: number

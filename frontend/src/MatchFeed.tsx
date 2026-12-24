@@ -25,6 +25,7 @@ function count(value: number, noun: string) {
 }
 
 function describe(ball: Ball): string {
+  if (ball.automated_commentary) return ball.automated_commentary
   const batter = 'Batter ' + ball.batter_id
   const extras = [
     [ball.wide_runs, 'wide'], [ball.no_ball_runs, 'no-ball extra'],
@@ -196,6 +197,7 @@ export function BallFeed({ centre }: { centre: MatchCentre }) {
                 <span className="ball-number">{ball.over_no}.{ball.ball_no}</span>
                 <Result ball={ball} />
                 <div className="description">
+                  {ball.automated_commentary && <small className="commentary-source">Automated commentary</small>}
                   {describe(ball)}
                   {ai && <div className="ai-line"><Sparkles size={14} aria-label="AI commentary" />
                     {ai.status === 'ready' && ai.line ? ai.line : ai.status === 'failed' ? 'Commentary unavailable' : 'Commentary pending…'}

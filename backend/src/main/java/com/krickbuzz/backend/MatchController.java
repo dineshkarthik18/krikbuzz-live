@@ -48,16 +48,13 @@ public class MatchController {
             @RequestParam(name = "since", defaultValue = "0") long since) {
 
         List<Map<String, Object>> balls = jdbc.queryForList("""
-            SELECT match_id, seq, demo_cycle,
-                   innings, over_no, ball_no,
-                   bat_runs, wide_runs, no_ball_runs,
-                   bye_runs, leg_bye_runs, is_legal,
-                   batter_id, non_striker_id, is_wicket
+            SELECT %s
             FROM balls
             WHERE match_id = ?
               AND seq > ?
             ORDER BY seq ASC
-            """, matchId, since);
+            """.formatted(BallEvent.COLUMNS), matchId, since)
+                .stream().map(DeliveryCommentary::enrich).toList();
 
         return Map.of("balls", balls);
     }

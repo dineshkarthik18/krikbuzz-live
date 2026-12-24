@@ -4,9 +4,18 @@
 
 Krikbuzz runs a simulated T20 match with a live ball feed, fan predictions and a leaderboard. One Spring Boot process serves React, the REST API and WebSocket. PostgreSQL stores the match and fan data.
 
-The Mumbai demo runs through January 31, 2027 IST. On December 24, 2026, 50 public WebSocket clients received all 400 sampled deliveries in order, with zero duplicates. Clock-adjusted latency was 305 ms at p95 and 612 ms maximum. In a separate reconnect test, all 50 clients recovered three missed deliveries each before receiving two more live.
+The Mumbai demo runs through January 31, 2027 IST. The December 24 automated commentary rollout delivered 800 sampled WebSocket frames to 50 clients, including 150 replayed frames after reconnect. All arrived once and in order. The warmed-client latency check recorded a conservative maximum of 164 ms. The [deployment report](DEPLOYMENT.md#automated-commentary-rollout) explains the measurement and startup limits.
 
-AI commentary is disabled. Fan chat submissions and supported Ask requests require moderation, which is unconfigured on the public demo. Those requests return HTTP 503 for signed-in fans. See [AI availability](DEPLOYMENT.md#ai-availability).
+## Feature status
+
+| Feature | Public status |
+| --- | --- |
+| Simulator, live score, replay and predictions | Running against persistent PostgreSQL. |
+| Automated commentary | Live. The backend formats stored runs, extras and wickets using fixed rules. |
+| Fan chat and Ask the match | Free OpenAI moderation is enabled. Supported Ask answers come from stored match data. |
+| LLM generation | Disabled with a zero request cap. No Granite or Qwen inference is configured. |
+
+See [AI availability](DEPLOYMENT.md#ai-availability) and [automated commentary limitations](backend/AI.md#automated-commentary).
 
 ## Run locally from source
 

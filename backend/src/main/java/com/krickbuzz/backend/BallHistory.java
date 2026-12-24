@@ -25,6 +25,6 @@ class BallHistory {
                 WHERE match_id = ? AND seq > ? AND seq <= ?
                 ORDER BY seq ASC LIMIT 64
                 """.formatted(BallEvent.COLUMNS), matchId, since, through)
-                .stream().map(BallEvent::new).toList();
+                .stream().map(DeliveryCommentary::enrich).map(BallEvent::new).toList();
     }
 }

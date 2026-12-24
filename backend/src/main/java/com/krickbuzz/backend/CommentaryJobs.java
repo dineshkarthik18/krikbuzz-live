@@ -2,7 +2,6 @@ package com.krickbuzz.backend;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -128,20 +127,8 @@ class CommentaryJobs {
     }
 
     private static Fact fact(ResultSet rs) throws SQLException {
-        int batter = rs.getInt("batter_id");
-        int runs = rs.getInt("bat_runs");
-        var parts = new ArrayList<String>();
-        if (runs > 0) parts.add("Batter " + batter + " scores " + runs + (runs == 1 ? " run." : " runs."));
-        addExtra(parts, rs.getInt("wide_runs"), "wide");
-        addExtra(parts, rs.getInt("no_ball_runs"), "no-ball extra");
-        addExtra(parts, rs.getInt("bye_runs"), "bye");
-        addExtra(parts, rs.getInt("leg_bye_runs"), "leg-bye");
-        if (rs.getBoolean("is_wicket")) parts.add("A wicket falls.");
-        if (parts.isEmpty()) parts.add("Dot ball for batter " + batter + ".");
-        return new Fact(rs.getLong("seq"), String.join(" ", parts));
-    }
-
-    private static void addExtra(List<String> parts, int count, String kind) {
-        if (count > 0) parts.add(count + " " + kind + (count == 1 ? "." : "s."));
+        return new Fact(rs.getLong("seq"), DeliveryCommentary.describe(
+                rs.getInt("batter_id"), rs.getInt("bat_runs"), rs.getInt("wide_runs"), rs.getInt("no_ball_runs"),
+                rs.getInt("bye_runs"), rs.getInt("leg_bye_runs"), rs.getBoolean("is_wicket")));
     }
 }

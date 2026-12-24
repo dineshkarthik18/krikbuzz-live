@@ -2,7 +2,7 @@
 
 [Match centre](https://krikbuzz.13-203-144-85.sslip.io/) · [Health](https://krikbuzz.13-203-144-85.sslip.io/api/health) · [Live scoreboard](https://krikbuzz.13-203-144-85.sslip.io/api/matches/demo/scoreboard)
 
-Verified December 24, 2026 IST. The running image was built from [revision 5f3b5c7](https://github.com/dineshkarthik18/krikbuzz-live/commit/5f3b5c7c7dc3560c5d76e50e2f37043078e09981) using the repository Dockerfile.
+Verified December 24, 2026 IST. The current automated commentary image was built using the repository Dockerfile and loaded over the existing authenticated SSH tunnel. Its Linux image configuration digest is `sha256:3cd915dc71cc442187c832082f44a226e01ef8e9978ad9e6e97a979628bac8aa`.
 
 ## Runtime
 
@@ -12,7 +12,23 @@ Verified December 24, 2026 IST. The running image was built from [revision 5f3b5
 - PostgreSQL 17.12 runs on the private Docker network. Its named volume persists on the same instance disk. Flyway applied V1–V6. The single VM is a shared failure point. A restart test covers persistence on that disk. Off-host backup restoration remains untested.
 - A systemd timer stops the VM at 00:00 IST on February 1, 2027. The disk and Elastic IP continue to consume credits while retained. Check the deployment window and hostname before relying on these links after January 31.
 
-## Public verification
+## Automated commentary rollout
+
+The rollout replaced only the backend container and retained the previous moderation-enabled backend for rollback. PostgreSQL, its volume, Caddy, the public URL and AWS resources stayed in place.
+
+| Public check | December 24 result |
+| --- | --- |
+| Health and mobile | Health returned 200 with `{"status":"ok"}`. Chrome at 390 × 844 rendered newly committed delivery 23503 with **Automated commentary** and zero horizontal overflow. |
+| Moderation and Ask | Clean chat 201, abusive chat 422, unsupported Ask 422. Supported Ask returned 82/1 after 7.3 overs, matching the stored scoreboard at sequence 23501. The temporary fan and accepted chat message were removed. |
+| Delivery and reconnect | 50 clients received 800 frames, including 650 live and 150 replayed, with zero gaps, duplicates or ordering errors. Live and replayed commentary matched their persisted REST rows. |
+| Commit-to-receive latency | 87 ms p95, 95 ms measured maximum and 164 ms conservative maximum with clock uncertainty included. The warmed steady phase stayed at or below 157 ms and live delivery after reconnect stayed at or below 164 ms. |
+| Generation | Both generation gates were off, the request cap and reservation counter were zero, and production had no Cloudflare or Qwen configuration. |
+
+The benchmark waited for all 50 clients to receive a live frame before starting the timed sample. It then reconnected all clients, compared each frame to its stored delivery and required each client to resume live. Server clock bounds came from HTTPS Date headers before and after the sample. The final group warmed up in 2.53 seconds, with a conservative 125 ms maximum for frames received during warmup. Earlier attempts rolled back after mobile or reconnect checks failed. A separate cold-connection test exceeded one second on both the candidate and the previous backend. This rollout verifies the steady delivery target and post-reconnect live delivery in the final sample. Cold startup and sustained-load performance remain limitations.
+
+The image and its embedded app were scanned alongside the source. No configured credential values matched. An embedded PEM fixture in the GnuTLS binary matched the pinned base image byte for byte.
+
+## Initial public verification
 
 HTTPS returned HTTP 200 and exactly `{"status":"ok"}` from `/api/health`. HTTP redirected with 308. Chrome showed live score changes over WSS at 1440 × 900 and 390 × 844 with zero horizontal overflow. Restarting the app and database preserved the full row at sequence 13. The simulator resumed at 14 with exactly one seed row.
 
@@ -27,6 +43,6 @@ The public run adapted the [loopback benchmark](backend/scripts/check-websocket.
 
 ## AI availability
 
-The public simulator runs with generation disabled and a zero request cap. The commentary endpoint reported `enabled: false` and the database recorded zero generation reservations. Chat submissions and supported Ask questions require a successful moderation decision. The deployed service lacks a provider credential and returns 503 for those fan requests. Public match reads, predictions and the leaderboard operate independently.
+The public simulator runs with generation disabled and a zero request cap. Free OpenAI moderation remains active. Automated commentary formats stored delivery facts. Ask computes answers from stored match facts after moderation. The rollout recorded zero generation reservations.
 
 The current generation adapter uses OpenAI. Bedrock would require a separate adapter and approved usage limits. On December 24 the Mumbai Bedrock availability API returned `NOT_AUTHORIZED` for all 14 candidates checked, including Mistral 7B Instruct, Gemma 3 4B and GPT OSS 20B. Applied on-demand request and token quotas were zero for those three. Mistral 7B is also [Legacy with end of life scheduled for March 30, 2027](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-mistral-ai-mistral-7b-instruct.html). The review used metadata only. See [AI controls](backend/AI.md) and [moderation behavior](backend/CHAT.md).

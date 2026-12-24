@@ -83,7 +83,7 @@ class MatchService {
         boolean fullOver = (boolean) row.get("is_legal") && after.score().legalBalls() % 6 == 0;
         boolean scored = (fullOver || ended) && predictions.settle(matchId,
                 new Predictions.Target(next.cycle(), next.innings(), after.lastOver()), ended);
-        var saved = new BallEvent(row, scored);
+        var saved = new BallEvent(DeliveryCommentary.enrich(row), scored);
         events.publishEvent(saved);
         return saved;
     }

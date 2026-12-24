@@ -204,6 +204,7 @@ nav button[aria-current]::after {
 .ai-line { color: #5c469a; font-size: 12px; line-height: 1.55; margin-top: 5px; display: flex; align-items: baseline; gap: 7px }
 .ai-line svg { align-self: flex-start; margin-top: 3px }
 .description { overflow-wrap: anywhere }
+.commentary-source { display: block; color: var(--muted, #526477); font-size: 11px; margin-bottom: 2px }
 .loading-feed { display: grid; gap: 20px; padding: var(--padding) }
 .loading-feed div { background: #f0f4f8; height: 28px; width: 75%; border-radius: 6px }
 .empty-feed { color: var(--muted); font-size: 14px; text-align: center; padding: 45px 16px }

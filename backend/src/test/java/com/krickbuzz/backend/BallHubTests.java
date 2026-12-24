@@ -31,6 +31,7 @@ class BallHubTests {
     @Autowired BallHub hub;
     @Autowired ObjectMapper json;
     @Autowired MatchService matches;
+    @Autowired MatchController controller;
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate transactions;
 
@@ -57,12 +58,18 @@ class BallHubTests {
             });
             matches.append(id, new Delivery(0, 1, 0, false)); // Committed 44 is a wide.
             fan.release.countDown();
-            fan.expect(41, 42, 43);
+            var replayed = fan.next();
+            assertThat(replayed.get("seq").asLong()).isEqualTo(41);
+            assertThat(replayed.get("automated_commentary").asString()).isEqualTo("Dot ball for batter 1.");
+            fan.expect(42, 43);
             var fourth = fan.next();
             assertThat(fourth.get("seq").asLong()).isEqualTo(44);
             assertThat(fourth.get("wide_runs").asInt()).isOne();
+            assertThat(fourth.get("automated_commentary").asString()).isEqualTo("1 wide.");
             assertThat(fourth.get("is_legal").asBoolean()).isFalse();
             assertThat(fourth.has("commitObservedAtMs")).isTrue();
+            assertThat(json.valueToTree(controller.getBalls(id, 43)).path("balls").get(0)
+                    .path("automated_commentary").asString()).isEqualTo("1 wide.");
             matches.append(id, new Delivery(1, 0, 0, false));
             fan.expect(45);
             assertThat(fan.maxConcurrent.get()).isOne();

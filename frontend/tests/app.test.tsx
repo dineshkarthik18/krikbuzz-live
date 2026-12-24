@@ -54,6 +54,21 @@ it('renders the real data shape, filters deliveries and shows separate commentar
   expect(screen.getByText(/No wickets in recent/)).toBeTruthy()
 })
 
+it('labels the server-rendered descriptions on history and live balls as automated', async () => {
+  vi.mocked(api.balls).mockResolvedValue({ balls: [
+    ball(score.seq, { automated_commentary: 'Batter 2 scores 4 runs. 1 no-ball extra.' }),
+  ] })
+  render(<App />)
+  await screen.findByText('Live')
+  expect(screen.getByText('Batter 2 scores 4 runs. 1 no-ball extra.')).toBeTruthy()
+  act(() => socket.onmessage({ data: JSON.stringify({
+    type: 'ball', ...ball(score.seq + 1, { automated_commentary: 'Dot ball for batter 3.' }),
+  }) }))
+  expect(screen.getByText('Dot ball for batter 3.')).toBeTruthy()
+  expect(screen.getAllByText('Automated commentary')).toHaveLength(2)
+  expect(screen.queryByLabelText('AI commentary')).toBeNull()
+})
+
 it('shows a retry action on a failed initial scoreboard fetch', async () => {
   vi.mocked(api.score).mockRejectedValueOnce(new Error('offline'))
   render(<App />)

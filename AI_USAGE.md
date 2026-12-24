@@ -10,14 +10,18 @@ Updated December 24, 2026 IST. OpenAI Codex assisted with Krikbuzz Live implemen
 | Checkpoint 5 | Fan signup and login, password hashing, opaque tokens, role enforcement and optional admin bootstrap | Authorization tests include invalid and expired tokens, duplicate signup and concurrent simulation. |
 | Checkpoint 6 | Prediction locking, per-cycle database uniqueness, one-time scoring and public leaderboard | Earlier local three-fan test awarded 10, 3 and 3 for an eight-run over. Published commit b5a52db covers checkpoints 1–6. |
 | Checkpoint 7 | Moderation adapter, persistent chat, rate limiting, public history and committed WebSocket messages | Local doubles exercised accepted, blocked, timed-out and failed moderation. Twelve concurrent submissions admitted five. |
-| M6 | Asynchronous commentary, strict factual output validation, persisted retries, generation budget and Ask statistics | The suite used deterministic doubles and loopback HTTP servers. Live provider quality, billing and latency remain unverified. |
+| M6 | Asynchronous commentary, strict factual output validation, persisted retries, generation budget and Ask statistics | Backend tests use deterministic doubles and loopback HTTP servers. Public Ask answers use stored match statistics after moderation. Paid generation is disabled. |
 | Checkpoint 9 | React/TypeScript frontend, generated stadium artwork, responsive styling, auth flows, bounded history and reconnect logic | Frontend build and 18 tests passed. Chromium verified account flows, prediction lock and duplicate rejection, leaderboard settlement and honest unavailable states. |
 | Production preparation | Docker build, single-origin routing and security rules, runtime profile, capacity analysis, browser and load tests | Local Docker Desktop only. No remote deployment, purchases or pushes. |
 | Public-release review | Codex added bounded signup, login and Ask limits, corrected cooldown feedback, tested forwarding headers and reviewed source and Git history for secrets | 44 backend and 18 frontend tests passed. Local production image returned 429 with Retry-After on peer attempts 6, 16 and 31 respectively. All 400 sampled WebSocket deliveries arrived once in order. Reconnect replayed three missed deliveries. |
 
 ## Public deployment verification
 
-Codex assisted with EC2 setup, TLS, database persistence checks, browser testing and WebSocket replay validation. The [public deployment report](DEPLOYMENT.md) records the results and clock correction. The Bedrock review used catalog, authorization, quota, pricing and lifecycle data. Generation remains disabled and provider output quality remains untested.
+Codex assisted with EC2 setup, TLS, database persistence checks, browser testing, WebSocket replay validation and the moderation-only rollout. The [public deployment report](DEPLOYMENT.md) records the runtime checks and clock correction. The Bedrock review used catalog, authorization, quota, pricing and lifecycle data and did not invoke a model.
+
+Codex tested Qwen locally and Granite on Workers Free in separate feasibility exercises. The final Granite phrase-ID trial used 7.82 estimated neurons and returned usable output for 3 of 12 four-ball batches. These providers are absent from production. Codex then implemented the deterministic renderer, mobile labeling, and REST and WebSocket regression checks. The application renders automated commentary from stored delivery facts without an inference call.
+
+For the automated commentary rollout, Codex ran 47 backend tests and 19 frontend tests, built and scanned the image, and assisted with the backend-only restart and rollback checks. The final public check verified 800 frames for 50 clients, including 150 replayed, and a conservative 164 ms warmed-client maximum. Mobile rendering, moderation and database-grounded Ask passed. Paid generation reservations stayed at zero. See the [rollout record](DEPLOYMENT.md#automated-commentary-rollout).
 
 ## Local production image verification
 
