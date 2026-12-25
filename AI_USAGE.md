@@ -32,4 +32,4 @@ For the automated commentary rollout, Codex ran 47 backend tests and 19 frontend
 
 ## Human configuration and review
 
-Keep all real credentials in runtime secret storage. Keep worker and budget gates disabled until the operator approves a spending limit. Review provider handling of submitted chat and questions before enabling moderation. Backup restoration and sustained-load checks remain open.
+Keep all real credentials in runtime secret storage. Keep worker and budget gates disabled until the operator approves a spending limit. Review provider handling of submitted chat and questions before enabling moderation. A one-time logical backup restore passed. The 30-minute sustained-load target remains unverified. See the [restore drill](DEPLOYMENT.md#december-25-off-host-postgresql-restore) and [soak results](DEPLOYMENT.md#december-25-sustained-public-websocket-check).

@@ -9,7 +9,7 @@ Verified December 24, 2026 IST. The current automated commentary image was built
 - One Amazon Linux 2023 EC2 `t3.small` in Mumbai runs the three containers. It has two vCPUs, 2 GiB RAM, Standard CPU credits and a 24 GiB encrypted gp3 volume.
 - Caddy redirects HTTP to HTTPS and terminates TLS for the React app, API and WSS. The sslip.io hostname resolves to the retained Elastic IP. Only TCP 80 and 443 are publicly reachable through the security group.
 - Spring Boot serves the embedded frontend and runs one simulator. Its published port binds to loopback. Caddy replaces forwarding headers before proxying requests. The deployment overrides the default with `SERVER_FORWARD_HEADERS_STRATEGY=native`.
-- PostgreSQL 17.12 runs on the private Docker network. Its named volume persists on the same instance disk. Flyway applied V1–V6. The single VM is a shared failure point. A restart test covers persistence on that disk. Off-host backup restoration remains untested.
+- PostgreSQL 17.12 runs on the private Docker network. Its named volume persists on the same instance disk. Flyway applied V1–V6. A restart test covers persistence on that disk, and the December 25 off-host restore drill verified a separate logical copy. The single VM remains a shared failure point.
 - A systemd timer stops the VM at 00:00 IST on February 1, 2027. The disk and Elastic IP continue to consume credits while retained. Check the deployment window and hostname before relying on these links after January 31.
 
 ## Automated commentary rollout
@@ -48,6 +48,29 @@ Each burst opens 50 fresh connections immediately after a witness observes a com
 Each target delivered exactly 450 replayed and 450 live frames across three bursts, with zero gaps, duplicates or ordering errors. No client needed an expanded replay. The live figures use the midpoint of each burst's clock bounds. The local run shared the client clock (±1 ms allowance). Public HTTPS Date probes bounded the server ahead of the client within +1,315 to +1,474 ms across the runs. Including the full clock uncertainty, the largest live delay was 29 ms locally and 110 ms publicly. Upgrade and replay use only the client monotonic clock and need no clock correction.
 
 The intermittent December 24 startup delay did not recur in these samples. Public upgrades were slower than loopback, and the client took 122–208 ms to start all 50 public dials, compared with 18–25 ms locally. The local Java backend used loopback HTTP. The public path includes the client's HTTPS connection setup, the network and the edge proxy. These measurements cannot isolate a Caddy, TLS or backend bottleneck. The benchmark and findings were retained. No production or WebSocket code change was made.
+
+## December 25 sustained public WebSocket check
+
+The 30-minute target run used 50 public WSS clients with rotating cohorts of 10 reconnecting every three minutes after missing at least three persisted balls. The run missed the one-second latency limit and stopped safely after **18 minutes 43 seconds**. At least 20% of measured live receipts exceeded one second on successive deliveries, triggering the latency guard. No production configuration was changed. Public health returned HTTP 200 and PostgreSQL was accepting connections immediately after the run.
+
+| Measured before the stop | Result |
+| --- | --- |
+| Delivery and reconnect | 22,267 live receipts and 180 replay receipts. All 60 reconnects completed across six waves. No sequence gaps, duplicates or ordering errors were observed by the connected clients. |
+| Live commit-to-receive latency | 38 ms p50, 104 ms p95, 586 ms p99 and 3,035 ms maximum. The maximum with clock uncertainty was 3,087 ms. Time waiting for the next simulator delivery was excluded. |
+| Host and app | CPU credits stayed at 576 across five reads of five-minute CloudWatch datapoints. Sampled host CPU peaked at 4.62% and available memory stayed between 1,012 and 1,041 MiB. Peak app, PostgreSQL and Caddy memory was 256.7, 54.39 and 30.57 MiB respectively. |
+| Storage | The database grew from 17,159,859 to 17,217,203 bytes over 38 telemetry samples. Host free disk remained between 18,723 and 18,724 MiB. |
+
+Health was polled every 15 seconds and host resources every 30 seconds. Additional guards covered a stalled simulator or client, repeated health failure, low credits or memory, disk pressure, and sustained CPU use or CPU steal. The benchmark checked each client's sequence on receipt and compared delivered payloads across clients. It stopped before the planned final common-window REST reconciliation. Sampled resources had headroom when the latency guard tripped, so the run does not isolate the source of the delay or establish 30-minute performance. Clock bounds came from HTTPS Date probes, with an overall server-minus-client range of +1,237 to +1,593 ms.
+
+## December 25 off-host PostgreSQL restore
+
+A read-only PostgreSQL transaction exported one snapshot and generated its verification manifest. PostgreSQL 17.12 `pg_dump` used that same snapshot in custom format while the exporting transaction stayed open. The 473,842-byte archive traveled over the existing pinned SSH tunnel and was sealed with AES-256-GCM in a private non-synced local directory. The decryption key was kept in memory for the drill.
+
+The archive restored into a fresh, disposable local PostgreSQL 17.12 container and volume with no external network or published port. `pg_restore --exit-on-error --single-transaction` completed in 1.95 seconds. All ten table counts, per-match sequence high-water marks, Flyway V1–V6 statuses and checksums, and the single demo seed row matched the manifest. The demo high-water mark was 59,451 across 59,451 stored deliveries. The snapshot held zero generation reservations.
+
+An isolated local app with the simulator and generation disabled used a SELECT-only database role to replay 129 deliveries, sequences 59,323–59,451. All frames matched the restored REST rows and the snapshot's ordered replay digest, with no gaps or duplicates. The encrypted file, temporary database, containers and volume were removed. Neither existing database was a restore target.
+
+This was a point-in-time logical drill at the measured data size. It did not exercise recovery of server configuration or roles, point-in-time WAL recovery, failover, or a recurring backup and retention policy. The 1.95 seconds measures only the restore command.
 
 ## Initial public verification
 
