@@ -28,6 +28,27 @@ The benchmark waited for all 50 clients to receive a live frame before starting 
 
 The image and its embedded app were scanned alongside the source. No configured credential values matched. An embedded PEM fixture in the GnuTLS binary matched the pinned base image byte for byte.
 
+## December 25 cold connection investigation
+
+Run the same read-only [Node 22 benchmark](backend/scripts/check-websocket-cold.mjs) against the local backend and public endpoint. The optional final argument sets the number of 50-client bursts.
+
+```powershell
+node backend/scripts/check-websocket-cold.mjs http://127.0.0.1:8080 3
+node backend/scripts/check-websocket-cold.mjs https://krikbuzz.13-203-144-85.sslip.io 3
+```
+
+Each burst opens 50 fresh connections immediately after a witness observes a committed ball, requesting the three rows through that ball. The script times from client dial to the WebSocket open event, then from open to receipt of the third replayed row. It reports separately any clients whose replay grew while the simulator kept running. For live delivery it measures only from the server's after-commit timestamp to the client receive event. Waiting for the next simulator tick is outside that interval.
+
+| Interval, ms | Local p95 range / largest max | Public p95 range / largest max |
+| --- | ---: | ---: |
+| Dial to WebSocket upgrade | 166–250 / 251 | 262–340 / 345 |
+| Upgrade to third replayed ball | 77–162 / 235 | 85–205 / 221 |
+| Published live ball to client receipt | 11–26 / 27 | 28–36 / 37 |
+
+Each target delivered exactly 450 replayed and 450 live frames across three bursts, with zero gaps, duplicates or ordering errors. No client needed an expanded replay. The live figures use the midpoint of each burst's clock bounds. The local run shared the client clock (±1 ms allowance). Public HTTPS Date probes bounded the server ahead of the client within +1,315 to +1,474 ms across the runs. Including the full clock uncertainty, the largest live delay was 29 ms locally and 110 ms publicly. Upgrade and replay use only the client monotonic clock and need no clock correction.
+
+The intermittent December 24 startup delay did not recur in these samples. Public upgrades were slower than loopback, and the client took 122–208 ms to start all 50 public dials, compared with 18–25 ms locally. The local Java backend used loopback HTTP. The public path includes the client's HTTPS connection setup, the network and the edge proxy. These measurements cannot isolate a Caddy, TLS or backend bottleneck. The benchmark and findings were retained. No production or WebSocket code change was made.
+
 ## Initial public verification
 
 HTTPS returned HTTP 200 and exactly `{"status":"ok"}` from `/api/health`. HTTP redirected with 308. Chrome showed live score changes over WSS at 1440 × 900 and 390 × 844 with zero horizontal overflow. Restarting the app and database preserved the full row at sequence 13. The simulator resumed at 14 with exactly one seed row.
