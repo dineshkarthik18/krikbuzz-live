@@ -62,6 +62,26 @@ The 30-minute target run used 50 public WSS clients with rotating cohorts of 10 
 
 Health was polled every 15 seconds and host resources every 30 seconds. Additional guards covered a stalled simulator or client, repeated health failure, low credits or memory, disk pressure, and sustained CPU use or CPU steal. The benchmark checked each client's sequence on receipt and compared delivered payloads across clients. It stopped before the planned final common-window REST reconciliation. Sampled resources had headroom when the latency guard tripped, so the run does not isolate the source of the delay or establish 30-minute performance. Clock bounds came from HTTPS Date probes, with an overall server-minus-client range of +1,237 to +1,593 ms.
 
+## December 26 sustained latency investigation
+
+The original soak runner, aggregate JSON report and host telemetry were recovered. The December 25 report retained summaries for six ten-client reconnect waves, clock probes, resource samples and final latency percentiles. It did not retain individual receipt records. The stop occurred at 1,123 seconds, 43 seconds after wave six began, but the affected ball sequences, client IDs and connection generations cannot be recovered from the saved traces. The single Node receiver reported 24.9 ms p95 and 493.4 ms maximum event-loop delay for the run as a whole. That maximum is not aligned to the late receipts. With public clock half-widths up to about 110 ms and no simultaneous loopback receipts, the saved evidence cannot assign the seconds-long delay to the fan-out, network or receiving host.
+
+The diagnostic now runs 25 clients in the driver and 25 in a separate receiver process. Each process timestamps the receipt before IPC and logs its own event-loop delay windows. A trace can group slow receipts by sequence, client, and reconnect generation. Final reconciliation checks one ordered receipt per client against the common persisted REST window. The public mode requires existing host telemetry and EC2 credit checks and keeps the latency, availability and resource stop guards. The optional host sampler adds one read-only loopback witness. Its socket receipts can distinguish delays common to the app from delays along the public route, with connection-specific server queues still possible. No app send-return timestamp is treated as a receipt.
+
+```powershell
+# From the repository root, with the local Java app and demo simulator running.
+node backend/scripts/check-websocket-sustained.mjs http://127.0.0.1:8080 52 backend/target/local-ws.json
+node backend/scripts/check-websocket-sustained.mjs http://127.0.0.1:8080 42 backend/target/local-ws-control.json --inject-local-pause
+node backend/scripts/summarize-websocket-sustained.mjs backend/target/local-ws.json
+node backend/scripts/summarize-websocket-sustained.mjs backend/target/local-ws-control.json
+```
+
+The initial local capture observed 970 live and 30 replayed receipts, with a conservative live maximum of 19 ms and one successful ten-client reconnect wave. A roughly 207-second receiver pause interrupted that capture and its final REST request failed. The 52-second local retry verified exactly 1,000 receipts against 20 persisted balls, including 30 replayed across 10 reconnects, with no gaps, duplicates or ordering errors. Live p95 was 15 ms and the conservative maximum was 20 ms.
+
+The 42-second control verified 800 receipts against 16 persisted balls. An intentional two-second pause in the independent receiver delayed all 25 of its clients on sequence 13,775 to a conservative maximum of 1,527 ms, while the driver clients saw that same ball within 4 ms. All 25 slow receipts were on the original connections before any reconnect wave. The independent process recorded a 2,002 ms event-loop delay. This establishes the signature of a receiver-side stall in the local control. The cause of the December 25 public delay remains open.
+
+All 20 focused replay, chat, Ask and commentary regression tests passed with generation disabled. The optional public diagnostic was skipped within the timebox. Both receiver processes here used the same local host, so agreement between them cannot distinguish shared network or host delay from common server delay. The host sampler was syntax-checked and was not run on production. There was no production code, queue, resource or configuration change.
+
 ## December 25 off-host PostgreSQL restore
 
 A read-only PostgreSQL transaction exported one snapshot and generated its verification manifest. PostgreSQL 17.12 `pg_dump` used that same snapshot in custom format while the exporting transaction stayed open. The 473,842-byte archive traveled over the existing pinned SSH tunnel and was sealed with AES-256-GCM in a private non-synced local directory. The decryption key was kept in memory for the drill.
