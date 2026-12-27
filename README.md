@@ -4,16 +4,22 @@
 
 Krikbuzz runs a simulated T20 match with a live ball feed, fan predictions and a leaderboard. One Spring Boot process serves React, the REST API and WebSocket. PostgreSQL stores the match and fan data.
 
-The Mumbai demo runs through January 31, 2027 IST. The December 24 automated commentary rollout delivered 800 sampled WebSocket frames to 50 clients, including 150 replayed frames after reconnect. All arrived once and in order. The warmed-client latency check recorded a conservative maximum of 164 ms. The [deployment report](DEPLOYMENT.md#automated-commentary-rollout) explains the measurement and startup limits.
+## Reviewer Quick Start
+
+1. Open the [public demo](https://krikbuzz.13-203-144-85.sslip.io/) on desktop or mobile. The live scoreboard and ball-by-ball feed are available anonymously. Briefly disconnect and reconnect while keeping the tab open to see missed deliveries replay before live updates resume. The [health endpoint](https://krikbuzz.13-203-144-85.sslip.io/api/health) returns HTTP 200 with `{"status":"ok"}`.
+2. Choose **Sign up** to create a fan account with a name, email, and password of at least eight characters. Use **Log out** and **Log in** to try the same account again. Fans can make predictions, chat, and ask supported match questions. The public demo provides no admin credentials.
+
+The demo is scheduled to run through January 31, 2027 IST. See the [public deployment report](DEPLOYMENT.md) for verification and known limitations.
 
 ## Feature status
 
 | Feature | Public status |
 | --- | --- |
-| Simulator, live score, replay and predictions | Running against persistent PostgreSQL. |
-| Automated commentary | Live. The backend formats stored runs, extras and wickets using fixed rules. |
-| Fan chat and Ask the match | Free OpenAI moderation is enabled. Supported Ask answers come from stored match data. |
-| LLM generation | Disabled with a zero request cap. No Granite or Qwen inference is configured. |
+| Simulator, live score and replay | Live against persistent PostgreSQL. Fresh desktop and mobile sessions verified ordered replay against persisted REST rows on December 27. |
+| Fan accounts, predictions and leaderboard | Fan signup, logout, and login passed on the public demo. Predictions and leaderboard are covered by the backend and frontend suites. |
+| Automated commentary | Live. The backend formats stored runs, extras and wickets using fixed rules. LLM commentary was not shipped. |
+| Fan chat and Ask the match | Free OpenAI moderation is enabled. Supported Ask answers are computed from stored match data. Paid generation is disabled with a zero request cap. |
+| Sustained WebSocket performance | The 50-client public soak stopped after 18:43 when the one-second latency guard tripped. The cause remains unresolved. |
 
 See [AI availability](DEPLOYMENT.md#ai-availability) and [automated commentary limitations](backend/AI.md#automated-commentary).
 
@@ -86,4 +92,4 @@ node backend/scripts/check-websocket.mjs
 
 The benchmark always uses loopback. Set the port to 8080 for the source server. Backend tests apply pending Flyway migrations and use isolated fixtures. Use a separate test database for future production operations. Do not point the test launcher at production.
 
-On 23 December 2026 IST, 44 backend tests and 18 frontend tests passed. Earlier Chromium checks verified the built app on desktop and mobile, including replay and bounded initial history. See [architecture and measured capacity](ARCHITECTURE.md), [AI usage and limitations](AI_USAGE.md), [authentication](backend/AUTH.md), [predictions](backend/PREDICTIONS.md) and [chat](backend/CHAT.md).
+On December 27, 2026 IST, 47 backend tests and 19 frontend tests passed. The frontend production build and local Docker production-image build succeeded. Fresh Chromium sessions at 1440 × 1000 and 390 × 844 showed an advancing scoreboard and automated commentary with no horizontal overflow. Each anonymous session replayed three missed balls in order, matched the persisted REST rows, and resumed live updates. The disposable fan account used for the public auth check was removed. See [architecture and measured capacity](ARCHITECTURE.md), [AI usage and limitations](AI_USAGE.md), [authentication](backend/AUTH.md), [predictions](backend/PREDICTIONS.md) and [chat](backend/CHAT.md).

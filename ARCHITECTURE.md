@@ -12,6 +12,24 @@ Signup creates fans only. PBKDF2-HMAC-SHA256 uses 600,000 iterations and a rando
 
 ## Data flow
 
+```mermaid
+flowchart TD
+    Browser["Browser"] <-->|HTTPS and WSS| Caddy["Caddy"]
+    Caddy <-->|REST and WebSocket| Spring["Spring Boot"]
+    Spring <-->|SQL| DB["PostgreSQL"]
+    Simulator["Demo simulator"] --> Commit["Persist and commit delivery"]
+    Commit --> DB
+    Commit --> Fanout["After-commit live fan-out"]
+    Browser --> Cursor["Reconnect with last applied sequence"]
+    Cursor --> Buffer["Subscribe and buffer live frames"]
+    Buffer --> Replay["Replay persisted balls in sequence order"]
+    DB -.-> Replay
+    Replay --> Handoff["Deduplicate and drain buffered live frames"]
+    Fanout --> Buffer
+    Fanout --> Spring
+    Handoff --> Spring
+```
+
 1. The 2.5-second simulator and admin simulation endpoint use one writer. A row lock on the match serializes sequence allocation, persisted innings state and predictions. A delivery and any resulting settlement commit together. Two innings form one cycle. The sequence remains monotonic across cycles.
 2. Wides and no-balls add runs without advancing legal deliveries. A persisted delivery of any kind locks the over for predictions. Partial final overs settle and never-started overs are void. Public ranking sums settled points per match and breaks ties by user ID.
 3. WebSockets register before reading the replay upper bound. The per-subscriber worker sends persisted rows in ascending order, deduplicates live overlap and drains a bounded queue. Slow consumers reconnect from their cursor. Chat and commentary never advance the ball cursor. The leaderboard notice follows the closing ball. Clients refetch chat and rankings after reconnect.
