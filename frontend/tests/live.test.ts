@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../src/api'
-import { appendBall, fromSnapshot, HISTORY_WINDOW, nextTarget } from '../src/feed'
+import { appendBall, DISPLAY_LIMIT, fromSnapshot, HISTORY_WINDOW, nextTarget } from '../src/feed'
 import { LiveMatch } from '../src/live'
+import { readScorecard, saveScorecard } from '../src/scorecardCache'
 import type { Frame } from '../src/types'
 import { ball, match, message, score } from './fixtures'
 
@@ -57,6 +58,7 @@ const unmount: (() => void)[] = []
 afterEach(() => {
   unmount.splice(0).forEach(stop => stop())
   vi.useRealTimers()
+  localStorage.clear()
 })
 
 async function setup() {
@@ -154,5 +156,67 @@ describe('live delivery and replay', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(connect).toHaveBeenLastCalledWith(last)
     expect(backend.balls).toHaveBeenLastCalledWith(last - HISTORY_WINDOW)
+  })
+
+  it('replays after an offline reload from the saved cursor and deduplicates the catch-up', async () => {
+    const { backend, connect, sockets } = await setup()
+    unmount.splice(0).forEach(stop => stop())
+    const savedAt = readScorecard('demo')?.savedAt
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const reloaded = new LiveMatch(backend, connect)
+    unmount.push(reloaded.start())
+    expect(reloaded.get()).toMatchObject({ connection: 'offline', scoreUpdatedAt: savedAt, feed: { score } })
+    expect(connect).toHaveBeenCalledTimes(1)
+
+    backend.score.mockResolvedValue({ ...score, seq: cursor + 3, runs: 45 })
+    online.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    expect(connect).toHaveBeenLastCalledWith(cursor)
+    sockets[1].onopen()
+    await vi.advanceTimersByTimeAsync(0)
+    for (const seq of [cursor + 2, cursor + 1, cursor + 2]) sockets[1].delivery(seq)
+    expect(reloaded.get().connection).toBe('catching-up')
+    sockets[1].delivery(cursor + 3)
+    expect(reloaded.get().connection).toBe('live')
+    expect(reloaded.get().feed?.balls.map(b => b.seq)).toEqual([cursor + 3, cursor + 2, cursor + 1, cursor])
+  })
+
+  it('refreshes a saved scorecard with a bounded REST pair and retains it if a later read fails', async () => {
+    const { backend, sockets: [socket], stream } = await setup()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const newScore = { ...score, seq: cursor + 1 }
+    backend.score.mockResolvedValue(newScore)
+    vi.setSystemTime(Date.now() + 120_000)
+    socket.delivery(cursor + 1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(backend.balls).toHaveBeenLastCalledWith(newScore.seq - DISPLAY_LIMIT)
+    const persisted = readScorecard('demo')
+    expect(persisted?.feed.score).toEqual(newScore)
+
+    vi.setSystemTime(Date.now() + 120_000)
+    backend.balls.mockRejectedValueOnce(new Error('offline'))
+    socket.delivery(cursor + 2)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(readScorecard('demo')).toEqual(persisted)
+    expect(stream.get().feed?.score.seq).toBe(cursor + 2)
+  })
+})
+
+describe('public scorecard storage', () => {
+  it('projects known public fields, bounds history and rejects corrupt storage', () => {
+    const privateFields = { email: 'example@example.invalid', token: 'do-not-persist', messages: ['private'] }
+    const newMatch = { ...match, ...privateFields }
+    const feed = {
+      score: { ...score, ...privateFields },
+      balls: Array.from({ length: 70 }, (_, index) => ({ ...ball(cursor - index), ...privateFields })),
+      firstInningsRuns: null, ...privateFields,
+    }
+    saveScorecard(newMatch, feed, Date.now())
+    expect(readScorecard('demo')?.feed.balls).toHaveLength(DISPLAY_LIMIT)
+    expect(readScorecard('other')).toBeNull()
+    const key = localStorage.key(0)!
+    expect(localStorage.getItem(key)).not.toMatch(/example@example|do-not-persist|messages/)
+    localStorage.setItem(key, '{"version":1}')
+    expect(readScorecard('demo')).toBeNull()
   })
 })

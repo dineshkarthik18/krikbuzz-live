@@ -7,7 +7,11 @@
 !frontend/src/**/*.ts
 !frontend/src/**/*.tsx
 !frontend/src/**/*.css
+!frontend/src/service-worker.template.js
 !frontend/public/krikbuzz.svg
+!frontend/public/assets/manifest.webmanifest
+!frontend/public/assets/krikbuzz-192.png
+!frontend/public/assets/krikbuzz-512.png
 !frontend/public/assets/stadium.png
 !backend/mvnw
 !backend/.mvn/wrapper/maven-wrapper.properties

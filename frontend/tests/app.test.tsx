@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from '../src/App'
 import { api, HttpError } from '../src/api'
+import { fromSnapshot } from '../src/feed'
+import { saveScorecard } from '../src/scorecardCache'
 import { ball, match, score } from './fixtures'
 
 let socket: TestSocket
@@ -35,6 +37,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   sessionStorage.clear()
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -74,6 +77,21 @@ it('shows a retry action on a failed initial scoreboard fetch', async () => {
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
   expect(await screen.findByText('Live')).toBeTruthy()
+})
+
+it('renders a saved score and deliveries with their timestamp on an offline reload', () => {
+  const savedAt = Date.parse('2026-12-27T10:00:00Z')
+  saveScorecard(match, fromSnapshot(score, [ball(score.seq, {
+    automated_commentary: 'Batter 2 takes a single.',
+  })]), savedAt)
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  render(<App />)
+  expect(screen.getByText(/Offline scorecard/).querySelector('time')?.dateTime).toBe(new Date(savedAt).toISOString())
+  expect(screen.getByLabelText('Match scoreboard')).toBeTruthy()
+  expect(screen.getByLabelText('42 runs, 2 wickets')).toBeTruthy()
+  expect(screen.getByText('Batter 2 takes a single.')).toBeTruthy()
+  expect(screen.queryByText('Live')).toBeNull()
+  expect(api.score).not.toHaveBeenCalled()
 })
 
 it.each([true, false])('locks the current prediction after a server conflict (duplicate=%s)', async duplicate => {

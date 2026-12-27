@@ -1,12 +1,14 @@
 import { api, matchId, socketUrl } from './api'
 import { appendBall, DISPLAY_LIMIT, fromSnapshot, HISTORY_WINDOW } from './feed'
 import type { Feed } from './feed'
+import { readScorecard, saveScorecard } from './scorecardCache'
 import type { Ball, ChatMessage, Commentary, Connection, Frame, Leader, Match, Score } from './types'
 
 interface State {
   match: Match | null
   feed: Feed | null
   connection: Connection
+  scoreUpdatedAt: number | null
   error: string | null
   leaderboard: Leader[]
   leaderboardLoading: boolean
@@ -29,12 +31,13 @@ function trimNotes(notes: State['commentary'], cursor: number) {
 }
 
 type Timer = ReturnType<typeof setTimeout>
+const SCORECARD_REFRESH_MS = 120_000
 
 // One subscription owns the authoritative cursor. React renders immutable views
 // and never captures an old cursor in a reconnect callback.
 export class LiveMatch {
   private state: State = {
-    match: null, feed: null, connection: 'loading', error: null,
+    match: null, feed: null, connection: 'loading', scoreUpdatedAt: null, error: null,
     leaderboard: [], leaderboardLoading: true, leaderboardError: null,
     messages: [], chatLoading: true, chatError: null,
     commentary: {}, commentaryEnabled: null, commentaryError: null,
@@ -49,6 +52,7 @@ export class LiveMatch {
   private pending = new Map<number, Ball>()
   private barrier: Score | null = null
   private lastBallAt = 0
+  private lastScorecardAttemptAt = 0
   private leaderRequest = 0
   private notesRequest = 0
   private duringRefresh?: ChatMessage[]
@@ -95,7 +99,19 @@ export class LiveMatch {
 
   private offline = () => {
     this.disconnect()
-    this.update({ connection: 'offline', error: 'You’re offline. Reconnecting when the network returns.' })
+    const saved = this.savedState()
+    this.update({ ...saved, connection: 'offline', error: this.state.feed || saved.feed
+      ? 'You’re offline. Reconnecting when the network returns.'
+      : 'You’re offline. Connect to save a scorecard on this device.' })
+  }
+
+  private savedState(): Partial<State> {
+    if (this.state.feed) return {}
+    const saved = readScorecard(matchId)
+    if (!saved) return {}
+    this.lastBallAt = saved.savedAt
+    this.lastScorecardAttemptAt = saved.savedAt
+    return { match: saved.match, feed: saved.feed, scoreUpdatedAt: saved.savedAt }
   }
 
   retry = () => {
@@ -113,9 +129,10 @@ export class LiveMatch {
     if (id !== this.generation) return
     if (!navigator.onLine) return this.offline()
     this.disconnect()
+    const saved = this.savedState()
     this.update({
-      connection: 'reconnecting',
-      error: this.state.feed ? 'Connection lost. Showing the last verified score.' : 'Couldn’t load the match. Retrying…',
+      ...saved, connection: 'reconnecting',
+      error: this.state.feed || saved.feed ? 'Connection lost. Showing the last verified score.' : 'Couldn’t load the match. Retrying…',
     })
     this.retryTimer = setTimeout(this.retry, Math.min(1000 * 2 ** this.attempts++, 15000))
   }
@@ -125,10 +142,39 @@ export class LiveMatch {
     this.watchdog = setTimeout(() => this.failed(id), 20000)
   }
 
-  private async snapshot(score: Score) {
+  private async snapshot(score: Score, window = HISTORY_WINDOW) {
     if (score.match_id !== matchId || !Number.isSafeInteger(score.seq)) throw new Error('Invalid match')
-    const history = await this.backend.balls(Math.max(0, score.seq - HISTORY_WINDOW))
+    const history = await this.backend.balls(Math.max(0, score.seq - window))
     return fromSnapshot(score, history.balls)
+  }
+
+  private acceptSnapshot(match: Match, feed: Feed, change: Partial<State>) {
+    const now = Date.now()
+    this.lastBallAt = now
+    this.lastScorecardAttemptAt = now
+    saveScorecard(match, feed, now)
+    this.update({ match, feed, scoreUpdatedAt: now, ...change })
+  }
+
+  private refreshScorecard(id: number) {
+    const now = Date.now()
+    const { match, connection } = this.state
+    if (!match || connection !== 'live' || document.visibilityState !== 'visible' ||
+      now - this.lastScorecardAttemptAt < SCORECARD_REFRESH_MS) return
+    this.lastScorecardAttemptAt = now
+    // Keep the saved public snapshot reasonably current with a bounded REST
+    // pair. This background read never changes the live cursor or feed.
+    void this.backend.score().then(async score => {
+      if (id !== this.generation) return
+      const feed = await this.snapshot(score, DISPLAY_LIMIT)
+      if (id !== this.generation) return
+      const current = this.state.feed
+      if (feed.firstInningsRuns === null && current && score.innings === 2 &&
+        current.score.innings === 2 && current.score.demo_cycle === score.demo_cycle) {
+        feed.firstInningsRuns = current.firstInningsRuns
+      }
+      saveScorecard(match, feed, Date.now())
+    }).catch(() => { /* Keep the previous complete snapshot. */ })
   }
 
   private async connect(id: number) {
@@ -140,8 +186,7 @@ export class LiveMatch {
       if (!match) throw new Error('Missing match')
       feed = await this.snapshot(score)
       if (id !== this.generation) return
-      this.lastBallAt = Date.now()
-      this.update({ match, feed, connection: 'connecting' })
+      this.acceptSnapshot(match, feed, { connection: 'connecting' })
     } else if (Date.now() - this.lastBallAt > 60000) {
       // A sleeping browser can be weeks behind. Rebase large gaps instead of
       // asking the WebSocket to stream a multiweek replay.
@@ -150,7 +195,7 @@ export class LiveMatch {
       if (latest.seq - feed.score.seq > HISTORY_WINDOW || latest.seq < feed.score.seq) {
         feed = await this.snapshot(latest)
         if (id !== this.generation) return
-        this.update({ feed, commentary: {} })
+        this.acceptSnapshot(this.state.match!, feed, { commentary: {} })
       }
     }
     const socket = this.open(feed.score.seq)
@@ -189,7 +234,7 @@ export class LiveMatch {
     if (this.state.connection !== 'live') {
       this.attempts = 0
       const score = this.barrier.seq === feed.score.seq ? this.barrier : feed.score
-      this.update({ feed: { ...feed, score }, connection: 'live', error: null })
+      this.update({ feed: { ...feed, score }, scoreUpdatedAt: Date.now(), connection: 'live', error: null })
       if (this.state.commentaryEnabled && score.seq > 0) this.refreshNotes(this.generation)
     }
   }
@@ -225,7 +270,7 @@ export class LiveMatch {
       feed = appendBall(feed, next)
       this.lastBallAt = Date.now()
     }
-    this.update({ feed, commentary: trimNotes(this.state.commentary, feed.score.seq) })
+    this.update({ feed, scoreUpdatedAt: this.lastBallAt, commentary: trimNotes(this.state.commentary, feed.score.seq) })
     if (this.pending.size) {
       this.update({ connection: 'catching-up' })
       this.gapTimer ??= setTimeout(() => this.failed(id), 1800)
@@ -234,6 +279,7 @@ export class LiveMatch {
     clearTimeout(this.gapTimer)
     this.gapTimer = undefined
     this.checkCaughtUp()
+    this.refreshScorecard(id)
     if (this.state.commentaryEnabled && this.state.connection === 'live' && feed.score.seq % 8 === 0) {
       this.refreshNotes(id)
     }

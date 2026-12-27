@@ -40,9 +40,9 @@ class SecurityConfig {
                                 "/api/matches/*/chat", "/api/matches/*/ask").hasRole("FAN")
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
                         .requestMatchers("/api", "/api/**", "/ws", "/ws/**").denyAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/krikbuzz.svg",
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/krikbuzz.svg", "/sw.js",
                                 SpaController.ROUTES).permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/assets/**", "/krikbuzz.svg").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/assets/**", "/krikbuzz.svg", "/sw.js").permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint()))
                 .oauth2ResourceServer(server -> server.opaqueToken(Customizer.withDefaults()))

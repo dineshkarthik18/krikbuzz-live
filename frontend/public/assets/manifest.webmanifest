@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Krikbuzz Live",
+  "short_name": "Krikbuzz",
+  "description": "Follow the live cricket score and revisit the last saved scorecard offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#091d35",
+  "theme_color": "#091d35",
+  "icons": [
+    { "src": "/assets/krikbuzz-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/krikbuzz-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

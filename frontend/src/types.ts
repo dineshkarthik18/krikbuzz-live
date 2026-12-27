@@ -92,6 +92,7 @@ export interface MatchCentre {
   balls: Ball[]
   firstInningsRuns: number | null
   connection: Connection
+  scoreUpdatedAt: number | null
   error: string | null
   retry: () => void
   /** Null while connecting. Submit only while live. */

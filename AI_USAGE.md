@@ -1,6 +1,6 @@
 # Consolidated AI usage log
 
-Updated December 24, 2026 IST. OpenAI Codex assisted with Krikbuzz Live implementation, debugging, testing, deployment and documentation. The log distinguishes development assistance from application calls to an AI service.
+Updated December 27, 2026 IST. OpenAI Codex assisted with Krikbuzz Live implementation, debugging, testing, deployment and documentation. The log distinguishes development assistance from application calls to an AI service.
 
 | Area | AI assistance | Evidence and limits |
 | --- | --- | --- |
@@ -33,3 +33,7 @@ For the automated commentary rollout, Codex ran 47 backend tests and 19 frontend
 ## Human configuration and review
 
 Keep all real credentials in runtime secret storage. Keep worker and budget gates disabled until the operator approves a spending limit. Review provider handling of submitted chat and questions before enabling moderation. A one-time logical backup restore passed. The 30-minute sustained-load target remains unverified. See the [restore drill](DEPLOYMENT.md#december-25-off-host-postgresql-restore) and [soak results](DEPLOYMENT.md#december-25-sustained-public-websocket-check).
+
+## December 27 reviewer preparation
+
+Codex compared the live and local behavior with the Round 2 brief, added the local offline scorecard and wrote targeted browser and regression checks. The candidate passed 47 backend and 23 frontend tests and the production-image build. Chromium verified offline refresh and ordered recovery at desktop and mobile sizes and retired an obsolete shell cache in an isolated update test. The acceptance check on the existing public deployment exercised auth, prediction settlement, chat delivery and limits, and grounded Ask. It used existing OpenAI moderation. Generation reservations remained at zero. No generation model was called or added in this review.

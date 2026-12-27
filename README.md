@@ -7,7 +7,7 @@ Krikbuzz runs a simulated T20 match with a live ball feed, fan predictions and a
 ## Reviewer Quick Start
 
 1. Open the [public demo](https://krikbuzz.13-203-144-85.sslip.io/) on desktop or mobile. The live scoreboard and ball-by-ball feed are available anonymously. Briefly disconnect and reconnect while keeping the tab open to see missed deliveries replay before live updates resume. The [health endpoint](https://krikbuzz.13-203-144-85.sslip.io/api/health) returns HTTP 200 with `{"status":"ok"}`.
-2. Choose **Sign up** to create a fan account with a name, email, and password of at least eight characters. Use **Log out** and **Log in** to try the same account again. Fans can make predictions, chat, and ask supported match questions. The public demo provides no admin credentials.
+2. Choose **Sign up** to create your own disposable fan account with a name, email, and password of at least eight characters. Use **Log out** and **Log in** to try the same account again. Fans can predict the next over, follow the leaderboard, chat, and ask supported match questions. Ask “Who is the top scorer?” or “How many wickets have fallen?” No shared fan or admin login is published.
 
 The demo is scheduled to run through January 31, 2027 IST. See the [public deployment report](DEPLOYMENT.md) for verification and known limitations.
 
@@ -16,10 +16,12 @@ The demo is scheduled to run through January 31, 2027 IST. See the [public deplo
 | Feature | Public status |
 | --- | --- |
 | Simulator, live score and replay | Live against persistent PostgreSQL. Fresh desktop and mobile sessions verified ordered replay against persisted REST rows on December 27. |
-| Fan accounts, predictions and leaderboard | Fan signup, logout, and login passed on the public demo. Predictions and leaderboard are covered by the backend and frontend suites. |
+| Fan accounts, predictions and leaderboard | Public signup, logout and login passed. The public check verified duplicate and started-over rejection, a three-point award and a leaderboard update after the closing ball. The prediction API uses zero-based over numbers. |
 | Automated commentary | Live. The backend formats stored runs, extras and wickets using fixed rules. LLM commentary was not shipped. |
-| Fan chat and Ask the match | Free OpenAI moderation is enabled. Supported Ask answers are computed from stored match data. Paid generation is disabled with a zero request cap. |
+| Fan chat and Ask the match | Free OpenAI moderation is enabled. The public check verified chat delivery and the 5-in-10-seconds limit. Ask answers supported questions using stored match data and rejects unsupported questions. Paid generation is disabled with a zero request cap. |
 | Sustained WebSocket performance | The 50-client public soak stopped after 18:43 when the one-second latency guard tripped. The cause remains unresolved. |
+| Offline scorecard | Local review candidate. A production build can retain the last public scorecard and up to 48 deliveries on the device, clearly marked with their saved time. The current public demo has not been upgraded. |
+| Other bonuses and scale-out | Wicket push, voice Ask, AI innings summaries and Redis fan-out are outside the current release. |
 
 See [AI availability](DEPLOYMENT.md#ai-availability) and [automated commentary limitations](backend/AI.md#automated-commentary).
 
@@ -58,6 +60,8 @@ docker run --rm --name krikbuzz-check --network krickbuzz_default --memory=768m 
 
 Open [the container site](http://127.0.0.1:18080) and [health](http://127.0.0.1:18080/api/health). Stop the foreground app with Ctrl+C before restoring another simulator. No volume removal is needed. Do not use `docker compose down -v`.
 
+To try the offline candidate, use the production container on loopback. Open its home page while online and wait for the scorecard. Turn the browser network offline and refresh. The scorecard shows the saved time and recent deliveries. Restore the network and wait for replay to catch up before the badge shows **Live**. Install from a supporting browser on HTTPS or loopback. Vite development mode leaves the service worker off.
+
 ## External configuration
 
 Supply settings to the running service only. The example environment file is a template. The application does not automatically load it. Container metadata and the host environment can be read by privileged operators.
@@ -92,4 +96,6 @@ node backend/scripts/check-websocket.mjs
 
 The benchmark always uses loopback. Set the port to 8080 for the source server. Backend tests apply pending Flyway migrations and use isolated fixtures. Use a separate test database for future production operations. Do not point the test launcher at production.
 
-On December 27, 2026 IST, 47 backend tests and 19 frontend tests passed. The frontend production build and local Docker production-image build succeeded. Fresh Chromium sessions at 1440 × 1000 and 390 × 844 showed an advancing scoreboard and automated commentary with no horizontal overflow. Each anonymous session replayed three missed balls in order, matched the persisted REST rows, and resumed live updates. The disposable fan account used for the public auth check was removed. See [architecture and measured capacity](ARCHITECTURE.md), [AI usage and limitations](AI_USAGE.md), [authentication](backend/AUTH.md), [predictions](backend/PREDICTIONS.md) and [chat](backend/CHAT.md).
+On December 27, 2026 IST, 47 backend and 23 frontend tests passed on the review candidate. Vite and the local Docker production-image build succeeded. In the local image, Chromium desktop and mobile emulation verified manifest installability checks, an offline refresh with a timestamp and 48 saved deliveries, and ordered recovery against persisted rows. An isolated Chromium origin verified that an updated shell waited for the old tab to close and retired the previous cache.
+
+On the existing public demo, fresh Chromium sessions at 1440 × 1000 and 390 × 844 showed an advancing scoreboard, automated commentary and no horizontal overflow. Each anonymous session replayed three missed balls in order, matched the persisted REST rows, and resumed live updates. The disposable fan accounts and their test artifacts were removed. See [architecture and measured capacity](ARCHITECTURE.md), [AI usage and limitations](AI_USAGE.md), [authentication](backend/AUTH.md), [predictions](backend/PREDICTIONS.md) and [chat](backend/CHAT.md).

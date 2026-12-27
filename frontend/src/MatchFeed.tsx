@@ -91,10 +91,11 @@ function Recent({ balls, score }: { balls: Ball[]; score: Score }) {
 }
 
 export function ScoreHero({ centre }: { centre: MatchCentre }) {
-  const { score, match, connection, error, retry, firstInningsRuns } = centre
+  const { score, match, connection, scoreUpdatedAt, error, retry, firstInningsRuns } = centre
   const interrupted = connection === 'offline' || connection === 'reconnecting'
+  const stale = score && scoreUpdatedAt !== null && connection !== 'live' ? new Date(scoreUpdatedAt) : null
   return (
-    <section className="hero panel" aria-label="Live scoreboard" id="match">
+    <section className="hero panel" aria-label={connection === 'live' ? 'Live scoreboard' : 'Match scoreboard'} id="match">
       <div className="floodlights">
         <div className="meta-line">
           <span className={'connection status-' + connection} role="status">
@@ -128,6 +129,10 @@ export function ScoreHero({ centre }: { centre: MatchCentre }) {
           {(error || interrupted) && <button type="button" onClick={retry}><RefreshCw size={15} /> Retry</button>}
         </div>
       )}
+      {stale && <p className="score-as-of" role="status">
+        {connection === 'offline' ? 'Offline scorecard' : 'Last verified score'} · As of{' '}
+        <time dateTime={stale.toISOString()}>{stale.toLocaleString()}</time>
+      </p>}
       {score && <Recent balls={centre.balls} score={score} />}
     </section>
   )

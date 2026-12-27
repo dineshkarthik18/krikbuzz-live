@@ -8,7 +8,7 @@ The image builds React and TypeScript with Vite. Maven puts the compiled assets 
 
 Spring serves the root and static files. The HTML navigation fallback forwards extensionless first-segment routes to the SPA and excludes the API, socket and asset namespaces. The UI currently selects the demo match. Deep links load the same match centre. Spring Security keeps an explicit method and path allowlist. Stateless Bearer credentials are attached to authorized requests. The browser holds the fan session in tab-scoped session storage. The app uses a same-origin content security policy. TLS termination and trusted proxy configuration remain operator responsibilities.
 
-Signup creates fans only. PBKDF2-HMAC-SHA256 uses 600,000 iterations and a random salt. PostgreSQL enforces normalized email uniqueness. Only SHA-256 digests of opaque 256-bit tokens are persisted. Tokens expire after one hour. Logging out clears the browser session. It does not revoke a previously copied token. [Bounded request limits](backend/AUTH.md) use the socket peer before bearer lookup, then the normalized login email or authenticated fan ID. Review edge limits and token revocation before public exposure.
+Signup creates fans only. PBKDF2-HMAC-SHA256 uses 600,000 iterations and a random salt. PostgreSQL enforces normalized email uniqueness. Only SHA-256 digests of opaque 256-bit tokens are persisted. Tokens expire after one hour. Logging out clears the browser session. A copied token remains valid until expiry. [Bounded request limits](backend/AUTH.md) use the socket peer before bearer lookup, then the normalized login email or authenticated fan ID. Token revocation and tighter edge limits would matter for a larger public rollout.
 
 ## Data flow
 
@@ -36,7 +36,25 @@ flowchart TD
 4. The React client takes a scoreboard snapshot and loads the last 300 sequence positions for display and innings context. It retains 48 feed rows and ignores post-snapshot rows from this history read. The socket replays from the snapshot sequence. Gaps are buffered and persistent gaps trigger reconnect. After a long disconnect, large gaps trigger a bounded rebase. The raw REST balls API still supports arbitrary historical reads. Limit or paginate public historical traffic before opening it to untrusted load.
 5. A fan and match scoped database upsert admits five chat attempts per rolling ten seconds. Only moderated, accepted text is saved. Ask classifies a restricted set of questions, moderates the question and computes the answer from a pinned score snapshot. Paid generation is optional. An asynchronous worker processes opted-in delivery markers using leases, unique match/sequence keys and validated output. See [AI controls](backend/AI.md).
 
-Flyway V1–V6 own matches, balls, batter and wicket fields, accounts, access tokens, predictions, chat, rate limits, commentary and generation usage. The backend is the only application writer. The live subscriber registry is process-local. Multiple instances would need coordinated scheduling and cross-instance event distribution. Keep one replica, including during upgrades.
+### Data model
+
+| PostgreSQL records | Identity and consistency |
+| --- | --- |
+| Matches and balls | Each ball belongs to a match. `(match_id, seq)` is unique and orders history across cycles. The match row serializes app writes. |
+| Users and access tokens | A normalized email identifies one account. A token digest identifies one expiring token tied to its user. |
+| Predictions | One row per fan, match, cycle, innings and over. The closing delivery settles pending rows in the same transaction. |
+| Chat and chat rate limits | Accepted messages belong to a fan and match. A separate fan/match row holds the last five attempt times. |
+| Commentary and generation usage | Model jobs are keyed by match and delivery sequence. The cumulative counter is reserved before a model request. |
+
+### Offline scorecard candidate
+
+The production build emits a service worker with a build-specific shell cache. It serves the home navigation and only enumerated build assets. REST, sockets and authenticated traffic use the network. The client stores one allowlisted public scoreboard with up to 48 deliveries and a timestamp in origin-scoped local storage. While live and visible, it refreshes that pair at most once every two minutes. A failed read keeps the last complete snapshot. On recovery, ordinary replay begins at the saved cursor, or the app rebases from a fresh bounded read if the cursor is far behind. An old tab keeps its existing shell until it closes. Activation removes older Krikbuzz shell versions. At higher traffic, profile and coalesce the extra public reads. The public deployment currently runs without the offline candidate.
+
+### Scale-out trade-offs
+
+The subscriber registry is process-local. Each socket has a virtual-thread sender and a 64-entry queue. Each committed ball requires a session scan and an outbound frame per fan. At 100,000 sockets on a t3.small, connection memory, file descriptors and outbound TLS/network capacity would be under pressure first. A reconnect wave would also put concurrent replay queries through one small database pool. The one-second target becomes harder even with abundant CPU credits. No 100,000-client capacity has been measured.
+
+A scaled design would use multiple stateless WebSocket hubs and a durable after-commit event handoff, then distribute notices using Redis or a broker. PostgreSQL sequence history remains the replay authority. Coordinate the single scheduler across instances, bound client backlogs, load-test the edge and coalesce replay reads. These are future changes. Keep one application replica for this deployment, including during upgrades.
 
 ## Local production-image verification
 

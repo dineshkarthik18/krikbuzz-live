@@ -7,3 +7,9 @@ import App from './App'
 createRoot(document.getElementById('root')!).render(
   <StrictMode><App /></StrictMode>,
 )
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {
+    // Live viewing still works when offline installation is unavailable.
+  })
+}
