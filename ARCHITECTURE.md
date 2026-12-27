@@ -46,9 +46,9 @@ flowchart TD
 | Chat and chat rate limits | Accepted messages belong to a fan and match. A separate fan/match row holds the last five attempt times. |
 | Commentary and generation usage | Model jobs are keyed by match and delivery sequence. The cumulative counter is reserved before a model request. |
 
-### Offline scorecard candidate
+### Offline scorecard
 
-The production build emits a service worker with a build-specific shell cache. It serves the home navigation and only enumerated build assets. REST, sockets and authenticated traffic use the network. The client stores one allowlisted public scoreboard with up to 48 deliveries and a timestamp in origin-scoped local storage. While live and visible, it refreshes that pair at most once every two minutes. A failed read keeps the last complete snapshot. On recovery, ordinary replay begins at the saved cursor, or the app rebases from a fresh bounded read if the cursor is far behind. An old tab keeps its existing shell until it closes. Activation removes older Krikbuzz shell versions. At higher traffic, profile and coalesce the extra public reads. The public deployment currently runs without the offline candidate.
+The public deployment serves a service worker with a build-specific shell cache. It serves the home navigation and only enumerated build assets. REST, sockets and authenticated traffic use the network. The client stores one allowlisted public scoreboard with up to 48 deliveries and a timestamp in origin-scoped local storage. While live and visible, it refreshes that pair at most once every two minutes. A failed read keeps the last complete snapshot. On recovery, ordinary replay begins at the saved cursor, or the app rebases from a fresh bounded read if the cursor is far behind. An old tab keeps its existing shell until it closes. Activation removes older Krikbuzz shell versions. At higher traffic, profile and coalesce the extra public reads.
 
 ### Scale-out trade-offs
 

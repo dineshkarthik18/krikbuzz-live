@@ -20,7 +20,7 @@ The demo is scheduled to run through January 31, 2027 IST. See the [public deplo
 | Automated commentary | Live. The backend formats stored runs, extras and wickets using fixed rules. LLM commentary was not shipped. |
 | Fan chat and Ask the match | Free OpenAI moderation is enabled. The public check verified chat delivery and the 5-in-10-seconds limit. Ask answers supported questions using stored match data and rejects unsupported questions. Paid generation is disabled with a zero request cap. |
 | Sustained WebSocket performance | The 50-client public soak stopped after 18:43 when the one-second latency guard tripped. The cause remains unresolved. |
-| Offline scorecard | Local review candidate. A production build can retain the last public scorecard and up to 48 deliveries on the device, clearly marked with their saved time. The current public demo has not been upgraded. |
+| Offline scorecard | Live. After an online visit, the app can show the saved public scorecard and up to 48 deliveries offline with their saved time. Desktop and mobile Chromium verified offline refresh and ordered recovery. |
 | Other bonuses and scale-out | Wicket push, voice Ask, AI innings summaries and Redis fan-out are outside the current release. |
 
 See [AI availability](DEPLOYMENT.md#ai-availability) and [automated commentary limitations](backend/AI.md#automated-commentary).
@@ -60,7 +60,7 @@ docker run --rm --name krikbuzz-check --network krickbuzz_default --memory=768m 
 
 Open [the container site](http://127.0.0.1:18080) and [health](http://127.0.0.1:18080/api/health). Stop the foreground app with Ctrl+C before restoring another simulator. No volume removal is needed. Do not use `docker compose down -v`.
 
-To try the offline candidate, use the production container on loopback. Open its home page while online and wait for the scorecard. Turn the browser network offline and refresh. The scorecard shows the saved time and recent deliveries. Restore the network and wait for replay to catch up before the badge shows **Live**. Install from a supporting browser on HTTPS or loopback. Vite development mode leaves the service worker off.
+To try the offline scorecard, open the public demo or the local production container while online and wait for the scorecard. Turn the browser network offline and refresh. The scorecard shows the saved time and recent deliveries. Restore the network and wait for replay to catch up before the badge shows **Live**. Install from a supporting browser on HTTPS or loopback. Vite development mode leaves the service worker off.
 
 ## External configuration
 
